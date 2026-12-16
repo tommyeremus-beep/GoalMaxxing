@@ -1,6 +1,6 @@
 import {
   habits, lifts, xpPerLevel, levelPrize, bundle, localDate, summarize
-} from './progress.js';
+} from './progress.js?v=3';
 
 const storageKey = 'goalmaxxing.journal.v1';
 const byId = id => document.getElementById(id);
@@ -217,8 +217,15 @@ function celebrate(entry, previousLevel) {
 }
 
 function readJournal() {
-  const data = localStorage.getItem(storageKey);
-  return data === null ? [] : JSON.parse(data);
+  try {
+    const data = localStorage.getItem(storageKey);
+    const entries = data === null ? [] : JSON.parse(data);
+    if (!Array.isArray(entries)) throw new Error('Invalid log');
+    return entries;
+  } catch {
+    storageError();
+    return null;
+  }
 }
 
 function display(summary) {
@@ -237,12 +244,8 @@ function storageError() {
 
 function refresh() {
   today = localDate();
-  try {
-    const entries = readJournal();
-    display(summarize(entries, today));
-  } catch {
-    storageError();
-  }
+  const entries = readJournal();
+  if (entries) display(summarize(entries, today));
   clearTimeout(midnightTimer);
   const midnight = new Date();
   midnight.setHours(24, 0, 0, 0);
@@ -250,13 +253,14 @@ function refresh() {
 }
 
 // Serialize edits across tabs. Read the latest log under the lock before changing it.
-async function save(change) {
+function save(change) {
   function commit() {
     if (today !== localDate()) {
       refresh();
       return;
     }
     const entries = readJournal();
+    if (!entries) return;
     const before = summarize(entries, today);
     const added = change(entries, before);
     if (added) {
@@ -265,16 +269,17 @@ async function save(change) {
       entries.push(added);
     }
     const after = summarize(entries, today);
-    localStorage.setItem(storageKey, JSON.stringify(entries));
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(entries));
+    } catch {
+      storageError();
+      return;
+    }
     display(after);
     if (added) celebrate(added, before.level);
   }
-  try {
-    if (navigator.locks) await navigator.locks.request(storageKey, commit);
-    else commit();
-  } catch {
-    storageError();
-  }
+  if (navigator.locks) return navigator.locks.request(storageKey, commit);
+  commit();
 }
 
 function navigate() {
@@ -302,7 +307,7 @@ refresh();
 navigate();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {
     byId('error').textContent = 'Offline access is unavailable. Reconnect and reload to try again.';
     byId('error').hidden = false;
   });

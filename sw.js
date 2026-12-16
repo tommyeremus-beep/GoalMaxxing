@@ -1,10 +1,15 @@
 const prefix = 'goalmaxxing-shell-';
-const version = prefix + 'v2';
+// Keep the HTML, stylesheet and both modules on the same release.
+const release = '3';
+const version = prefix + 'v' + release;
+const scope = self.registration.scope;
+const page = new URL('./index.html', scope).href;
+const entry = page + '?v=' + release;
 const files = [
-  './', './index.html', './style.css', './app.js', './progress.js',
+  entry, './style.css?v=' + release, './app.js?v=' + release, './progress.js?v=' + release,
   './fraunces.woff', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
-const urls = files.map(file => new URL(file, self.registration.scope).href);
+const urls = files.map(file => new URL(file, scope).href);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -25,11 +30,12 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  url.search = '';
-  if (!urls.includes(url.href)) return;
+  const url = event.request.url;
+  const path = url.split('?')[0];
+  const key = path === scope || path === page ? entry : url;
+  if (!urls.includes(key)) return;
   event.respondWith((async () => {
     const cache = await caches.open(version);
-    return await cache.match(url.href) || fetch(event.request);
+    return await cache.match(key) || fetch(event.request);
   })());
 });
