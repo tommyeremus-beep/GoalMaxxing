@@ -101,7 +101,7 @@ function renderHome() {
     const stage = progress.stages[key];
     row.input.disabled = stage === targets.length;
     row.input.checked = row.input.disabled;
-    row.value.textContent = targets[stage] || targets.at(-1);
+    row.value.textContent = targets[Math.min(stage, targets.length - 1)];
   }
 }
 
@@ -156,11 +156,11 @@ function logEvent(event) {
   if (event.type === 'daily') {
     item.append(element('strong', 'earned', '+' + event.xp + ' XP'));
     for (const bonus of event.bonuses) {
-      const detail = habits[bonus.key] + ' · ' + bonus.count + '-day streak  +3 XP';
+      const detail = habits[bonus.key] + ' · ' + bonus.count + '-day streak +3\u00a0XP';
       body.append(element('p', 'bonus', detail));
     }
   } else {
-    let prize = event.prize === bundle ? 'Delta Reign bundle · 6 packs' : event.prize;
+    let prize = event.prize === bundle ? 'Delta Reign bundle · 6\u00a0packs' : event.prize;
     if (!prize) prize = 'Included in the ' + lifts[event.key].name.toLowerCase() + ' PR bundle';
     body.append(element('p', 'reward', prize));
     if (event.type === 'grade' || (event.type === 'lift' && progress.stages[event.key] === event.stage + 1)) {
@@ -191,7 +191,8 @@ function renderLog() {
     events.append(...day.events.map(logEvent));
     fragment.append(heading, events);
   }
-  timeline.replaceChildren(fragment);
+  timeline.textContent = '';
+  timeline.append(fragment);
 }
 
 function showAward(title, detail, prize) {
@@ -224,7 +225,7 @@ function display(summary) {
   progress = summary;
   byId('error').hidden = true;
   renderHome();
-  if (!byId('log').hidden) renderLog();
+  if (!byId('log-panel').hidden) renderLog();
 }
 
 function storageError() {
@@ -259,7 +260,7 @@ async function save(change) {
     const before = summarize(entries, today);
     const added = change(entries, before);
     if (added) {
-      added.id = crypto.randomUUID();
+      added.id = crypto.getRandomValues(new Uint32Array(4)).join('-');
       added.date = today;
       entries.push(added);
     }
@@ -278,8 +279,8 @@ async function save(change) {
 
 function navigate() {
   const showLog = location.hash === '#log';
-  byId('home').hidden = showLog;
-  byId('log').hidden = !showLog;
+  byId('home-panel').hidden = showLog;
+  byId('log-panel').hidden = !showLog;
   for (const link of document.querySelectorAll('nav a')) {
     if (link.hash === (showLog ? '#log' : '#home')) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

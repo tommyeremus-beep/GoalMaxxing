@@ -30,7 +30,7 @@ function dayNumber(date) {
 }
 
 function dailyCheckIn(entries, streaks) {
-  const checked = entries.filter(entry => entry.type === 'habit').map(entry => entry.key);
+  const checked = entries.map(entry => entry.key);
   const bonuses = [];
   for (const key of Object.keys(streaks)) {
     streaks[key] = checked.includes(key) ? streaks[key] + 1 : 0;
@@ -57,26 +57,28 @@ export function summarize(entries, today) {
   let previousDay;
   let total = 0;
   let level = 1;
+  const todayNumber = dayNumber(today);
   for (const date of [...byDate.keys()].sort()) {
     const records = byDate.get(date);
     const day = dayNumber(date);
     if (day !== previousDay + 1) streaks = { stretch: 0, write: 0 };
     const yesterday = { ...streaks };
-    const daily = dailyCheckIn(records, streaks);
+    const habitsToday = records.filter(entry => entry.type === 'habit');
+    const daily = dailyCheckIn(habitsToday, streaks);
     if (date === today) {
       checked = daily.checked;
       // A streak is still live before today's check-in.
       for (const key of Object.keys(streaks)) {
         activeStreaks[key] = streaks[key] || yesterday[key];
       }
-    } else if (day === dayNumber(today) - 1) {
+    } else if (day === todayNumber - 1) {
       activeStreaks = { ...streaks };
     }
     previousDay = day;
 
     const events = [];
     const rewardedLifts = new Set();
-    const lastHabit = records.filter(entry => entry.type === 'habit').at(-1);
+    const lastHabit = habitsToday[habitsToday.length - 1];
     for (const entry of records) {
       if (entry.type === 'lift') {
         stages[entry.key] = entry.stage + 1;

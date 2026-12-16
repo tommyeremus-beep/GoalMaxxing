@@ -1,5 +1,5 @@
 const prefix = 'goalmaxxing-shell-';
-const version = prefix + 'v1';
+const version = prefix + 'v2';
 const files = [
   './', './index.html', './style.css', './app.js', './progress.js',
   './fraunces.woff', './manifest.webmanifest', './icon-192.png', './icon-512.png'
