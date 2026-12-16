@@ -2,7 +2,7 @@
 
 [Open GoalMaxxing](https://tommyeremus-beep.github.io/GoalMaxxing/)
 
-On Android, open the link in Chrome and choose **Add to Home screen** from the menu. The app caches its files for offline use on the first online visit.
+On Android, open the link in Chrome and choose **⋮ → Install and create shortcut → Install**. The app caches its files for offline use on the first online visit.
 
 ## Home
 
