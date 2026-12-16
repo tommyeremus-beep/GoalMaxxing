@@ -1,0 +1,14 @@
+{
+  "name": "GoalMaxxing",
+  "short_name": "GoalMaxxing",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#040e20",
+  "theme_color": "#040e20",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

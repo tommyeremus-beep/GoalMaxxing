@@ -1,0 +1,308 @@
+import {
+  habits, lifts, xpPerLevel, levelPrize, bundle, localDate, summarize
+} from './progress.js';
+
+const storageKey = 'goalmaxxing.journal.v1';
+const byId = id => document.getElementById(id);
+const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const pastFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+let today = localDate();
+let progress = summarize([], today);
+let undoEntry = null;
+let midnightTimer;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.classList.add('icon');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#' + name);
+  svg.append(use);
+  return svg;
+}
+
+function formatDay(date) {
+  const format = date.slice(0, 4) === today.slice(0, 4) ? dayFormat : pastFormat;
+  return format.format(new Date(date + 'T12:00:00'));
+}
+
+function addRow(container, label, onChange) {
+  const row = byId('check-item').content.firstElementChild.cloneNode(true);
+  const input = row.querySelector('input');
+  row.querySelector('.label').textContent = label;
+  input.addEventListener('change', () => onChange(input));
+  byId(container).append(row);
+  return {
+    input,
+    value: row.querySelector('.value'),
+    streak: row.querySelector('.streak')
+  };
+}
+
+const habitRows = {};
+for (const [key, label] of Object.entries(habits)) {
+  habitRows[key] = addRow('habits', label, input => {
+    const checked = input.checked;
+    save((entries, current) => {
+      if (checked === current.checked.includes(key)) return;
+      if (checked) return { type: 'habit', key };
+      const index = entries.findIndex(entry =>
+        entry.type === 'habit' && entry.key === key && entry.date === today
+      );
+      entries.splice(index, 1);
+    });
+  });
+}
+
+const liftRows = {};
+for (const [key, lift] of Object.entries(lifts)) {
+  liftRows[key] = addRow('lifts', lift.name, input => {
+    const stage = progress.stages[key];
+    if (!input.checked || stage >= lift.targets.length) return;
+    save((entries, current) => {
+      if (current.stages[key] === stage) return { type: 'lift', key, stage };
+    });
+  });
+}
+
+byId('school').addEventListener('submit', event => {
+  event.preventDefault();
+  const exam = byId('exam').value.trim();
+  if (!exam) return;
+  save(() => {
+    if (byId('exam').value.trim() === exam) return { type: 'grade', exam };
+  });
+});
+
+function renderHome() {
+  byId('level').textContent = 'Level ' + progress.level;
+  byId('xp').textContent = progress.xp + ' / ' + xpPerLevel + ' XP';
+  byId('meter').value = progress.xp;
+  byId('today').dateTime = today;
+  byId('today').textContent = formatDay(today);
+  for (const [key, row] of Object.entries(habitRows)) {
+    const streak = progress.streaks[key] || 0;
+    row.input.checked = progress.checked.includes(key);
+    row.streak.hidden = !streak;
+    row.streak.querySelector('span').textContent = streak;
+    row.streak.setAttribute('aria-label', streak + '-day streak');
+    row.value.textContent = row.input.checked && streak && streak % 7 === 0 ? '+4 XP' : '+1 XP';
+  }
+  for (const [key, row] of Object.entries(liftRows)) {
+    const targets = lifts[key].targets;
+    const stage = progress.stages[key];
+    row.input.disabled = stage === targets.length;
+    row.input.checked = row.input.disabled;
+    row.value.textContent = targets[stage] || targets.at(-1);
+  }
+}
+
+function liftDescription(entry) {
+  const lift = lifts[entry.key];
+  return lift.name + ' · ' + lift.targets[entry.stage];
+}
+
+function describe(event) {
+  switch (event.type) {
+    case 'daily':
+      return { icon: 'calendar', title: 'Daily check-in',
+        detail: event.checked.map(key => habits[key]).join(' · ') };
+    case 'level':
+      return { icon: 'rise', title: 'Level ' + event.level + ' reached' };
+    case 'grade':
+      return { icon: 'cap', title: 'A logged', detail: event.exam };
+    case 'lift':
+      return { icon: 'barbell', title: lifts[event.key].name + ' goal complete',
+        detail: lifts[event.key].targets[event.stage] };
+  }
+}
+
+function confirmUndo(event) {
+  undoEntry = event;
+  byId('undo').returnValue = 'cancel';
+  const description = event.type === 'grade' ? 'A · ' + event.exam : liftDescription(event);
+  byId('undo-text').textContent = 'Remove “' + description + '” from the log' +
+    (event.prize ? ' and take back its reward?' : '?');
+  byId('undo').showModal();
+}
+
+byId('undo').addEventListener('close', () => {
+  const target = undoEntry;
+  undoEntry = null;
+  if (byId('undo').returnValue !== 'remove') return;
+  save((entries, current) => {
+    const index = entries.findIndex(item => item.id === target.id);
+    if (index < 0) return;
+    if (target.type === 'lift' && current.stages[target.key] !== target.stage + 1) return;
+    entries.splice(index, 1);
+  });
+});
+
+function logEvent(event) {
+  const item = element('li', 'event');
+  const description = describe(event);
+  const body = element('div', 'event-body');
+  body.append(element('h4', '', description.title));
+  if (description.detail) body.append(element('p', '', description.detail));
+  item.append(icon(description.icon), body);
+  if (event.type === 'daily') {
+    item.append(element('strong', 'earned', '+' + event.xp + ' XP'));
+    for (const bonus of event.bonuses) {
+      const detail = habits[bonus.key] + ' · ' + bonus.count + '-day streak  +3 XP';
+      body.append(element('p', 'bonus', detail));
+    }
+  } else {
+    let prize = event.prize === bundle ? 'Delta Reign bundle · 6 packs' : event.prize;
+    if (!prize) prize = 'Included in the ' + lifts[event.key].name.toLowerCase() + ' PR bundle';
+    body.append(element('p', 'reward', prize));
+    if (event.type === 'grade' || (event.type === 'lift' && progress.stages[event.key] === event.stage + 1)) {
+      const undo = element('button', 'undo-button', 'Undo');
+      undo.setAttribute('aria-label', 'Undo ' + description.title + ' · ' + description.detail);
+      undo.addEventListener('click', () => confirmUndo(event));
+      item.append(undo);
+    }
+  }
+  return item;
+}
+
+function renderLog() {
+  const timeline = byId('timeline');
+  const fragment = document.createDocumentFragment();
+  if (!progress.days.length) {
+    const empty = element('div', 'empty');
+    empty.append(icon('book'), element('h3', '', 'Your log is empty'),
+      element('p', '', 'Your check-ins, milestones and rewards will appear here.'));
+    fragment.append(empty);
+  }
+  for (const day of progress.days) {
+    const date = element('time', '', formatDay(day.date));
+    date.dateTime = day.date;
+    const heading = element('h3', 'date-heading');
+    heading.append(icon('calendar'), date);
+    const events = element('ol', 'events');
+    events.append(...day.events.map(logEvent));
+    fragment.append(heading, events);
+  }
+  timeline.replaceChildren(fragment);
+}
+
+function showAward(title, detail, prize) {
+  byId('award-title').textContent = title;
+  byId('achievement').textContent = detail;
+  byId('prize').textContent = prize || 'Bundle already earned for this lift today';
+  byId('packs').hidden = prize !== bundle;
+  byId('award').showModal();
+}
+
+function celebrate(entry, previousLevel) {
+  if (entry.type === 'grade') {
+    byId('school').reset();
+    showAward('A logged', entry.exam, bundle);
+  } else if (entry.type === 'lift') {
+    const day = progress.days.find(group => group.date === entry.date);
+    const event = day.events.find(item => item.id === entry.id);
+    showAward('Goal complete', liftDescription(entry), event.prize);
+  } else if (progress.level > previousLevel) {
+    showAward('Level up!', 'Level ' + progress.level + ' reached', levelPrize(progress.level));
+  }
+}
+
+function readJournal() {
+  const data = localStorage.getItem(storageKey);
+  return data === null ? [] : JSON.parse(data);
+}
+
+function display(summary) {
+  progress = summary;
+  byId('error').hidden = true;
+  renderHome();
+  if (!byId('log').hidden) renderLog();
+}
+
+function storageError() {
+  renderHome();
+  const message = byId('error');
+  message.textContent = 'Couldn’t access your log. Check browser storage and reload before logging again.';
+  message.hidden = false;
+}
+
+function refresh() {
+  today = localDate();
+  try {
+    const entries = readJournal();
+    display(summarize(entries, today));
+  } catch {
+    storageError();
+  }
+  clearTimeout(midnightTimer);
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  midnightTimer = setTimeout(refresh, midnight.getTime() - Date.now() + 100);
+}
+
+// Serialize edits across tabs. Read the latest log under the lock before changing it.
+async function save(change) {
+  function commit() {
+    if (today !== localDate()) {
+      refresh();
+      return;
+    }
+    const entries = readJournal();
+    const before = summarize(entries, today);
+    const added = change(entries, before);
+    if (added) {
+      added.id = crypto.randomUUID();
+      added.date = today;
+      entries.push(added);
+    }
+    const after = summarize(entries, today);
+    localStorage.setItem(storageKey, JSON.stringify(entries));
+    display(after);
+    if (added) celebrate(added, before.level);
+  }
+  try {
+    if (navigator.locks) await navigator.locks.request(storageKey, commit);
+    else commit();
+  } catch {
+    storageError();
+  }
+}
+
+function navigate() {
+  const showLog = location.hash === '#log';
+  byId('home').hidden = showLog;
+  byId('log').hidden = !showLog;
+  for (const link of document.querySelectorAll('nav a')) {
+    if (link.hash === (showLog ? '#log' : '#home')) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  if (showLog) renderLog();
+  window.scrollTo(0, 0);
+}
+
+byId('rules').addEventListener('click', () => byId('guide').showModal());
+window.addEventListener('hashchange', navigate);
+window.addEventListener('pageshow', refresh);
+window.addEventListener('storage', event => {
+  if (event.key === storageKey || event.key === null) refresh();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refresh();
+});
+refresh();
+navigate();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    byId('error').textContent = 'Offline access is unavailable. Reconnect and reload to try again.';
+    byId('error').hidden = false;
+  });
+}
