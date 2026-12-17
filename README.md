@@ -11,6 +11,10 @@ On Android, open the link in Chrome and choose **⋮ → Install and create shor
 - Check off a lift to earn a bundle and reveal the next target. Reaching both milestones in one day on bench or deadlift earns one bundle for that lift.
 - Enter an exam, project or course name and tap **Log an A** for a bundle.
 
+## Streaks
+
+See the current and longest run of consecutive days for each daily habit. Yesterday’s streak stays active through today so you have time to check in. Records come from your saved log and reflect any corrections.
+
 ## Log
 
 The timeline shows check-ins, streak bonuses, level-ups, milestones and prizes. Uncheck a daily habit on Home to correct today's entry. Use **Undo** in the Log to correct an A or the latest goal for a lift.

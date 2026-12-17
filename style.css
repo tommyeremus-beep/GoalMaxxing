@@ -213,8 +213,25 @@ progress::-moz-progress-bar { background: var(--mint); }
 .secondary { border: 1px solid var(--edge); }
 
 /* A single, dated timeline for every kind of activity. */
-#log-panel { max-width: 560px; margin: 0 auto; }
-#log-panel > h2 { justify-content: center; font-size: 1.8rem; margin: 4px 0 20px; }
+#log-panel, #streaks-panel { max-width: 560px; margin: 0 auto; }
+#log-panel > h2, #streaks-title { justify-content: center; font-size: 1.8rem; margin: 4px 0 20px; }
+.records { padding-block: 6px; border-color: var(--edge); }
+.records table { width: 100%; border-collapse: collapse; }
+.records th, .records td { padding: 15px 2px; }
+.records th:first-child { text-align: left; }
+.records thead { color: var(--dim); font-size: .88rem; }
+.records .icon { width: 1.25rem; height: 1.25rem; vertical-align: middle; margin-right: 4px; }
+.records th:last-child .icon { color: var(--gold); }
+.records tbody tr { border-top: 1px solid #29405f; }
+.records tbody th { font-weight: 600; }
+.records td { width: 26%; text-align: center; color: var(--mint); font-size: .86rem; white-space: nowrap; }
+.records td:last-child { color: var(--gold); }
+.records td.zero { color: var(--dim); }
+.records strong { font-size: 1.16rem; }
+@media (max-width: 420px) {
+  .records .icon { display: block; margin: 0 auto 3px; }
+  .records tbody th { font-size: .92rem; }
+}
 .date-heading { font-size: 1.23rem; border-color: var(--edge); padding: 10px 13px; border-radius: 12px; }
 .date-heading .icon { width: 22px; height: 22px; }
 .events {

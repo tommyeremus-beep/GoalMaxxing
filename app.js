@@ -1,6 +1,6 @@
 import {
-  habits, lifts, xpPerLevel, previousLevelCost, levelPrize, bundle, localDate, summarize
-} from './progress.js?v=5';
+  habits, bonusHabits, lifts, xpPerLevel, previousLevelCost, levelPrize, bundle, localDate, summarize
+} from './progress.js?v=6';
 
 const storageKey = 'goalmaxxing.journal.v1';
 const previousLevelsKey = 'goalmaxxing.levelUpsAt20';
@@ -90,7 +90,7 @@ function renderHome() {
   byId('today').dateTime = today;
   byId('today').textContent = formatDay(today);
   for (const [key, row] of Object.entries(habitRows)) {
-    const streak = progress.streaks[key] || 0;
+    const streak = bonusHabits.includes(key) ? progress.streaks[key] : 0;
     row.input.checked = progress.checked.includes(key);
     row.streak.hidden = !streak;
     row.streak.querySelector('span').textContent = streak;
@@ -174,6 +174,23 @@ function logEvent(event) {
   return item;
 }
 
+function renderStreaks() {
+  const rows = byId('streak-rows');
+  rows.textContent = '';
+  for (const [key, label] of Object.entries(habits)) {
+    const row = element('tr');
+    const heading = element('th', '', label);
+    heading.scope = 'row';
+    row.append(heading);
+    for (const count of [progress.streaks[key], progress.bestStreaks[key]]) {
+      const cell = element('td', count ? '' : 'zero');
+      cell.append(element('strong', '', count), count === 1 ? ' day' : ' days');
+      row.append(cell);
+    }
+    rows.append(row);
+  }
+}
+
 function renderLog() {
   const timeline = byId('timeline');
   const fragment = document.createDocumentFragment();
@@ -239,7 +256,7 @@ function display(summary) {
   progress = summary;
   byId('error').hidden = true;
   renderHome();
-  if (!byId('log-panel').hidden) renderLog();
+  renderActiveTab();
 }
 
 function storageError() {
@@ -290,15 +307,19 @@ function save(change) {
   commit();
 }
 
+function renderActiveTab() {
+  if (!byId('log-panel').hidden) renderLog();
+  if (!byId('streaks-panel').hidden) renderStreaks();
+}
+
 function navigate() {
-  const showLog = location.hash === '#log';
-  byId('home-panel').hidden = showLog;
-  byId('log-panel').hidden = !showLog;
+  const active = ['#log', '#streaks'].includes(location.hash) ? location.hash : '#home';
   for (const link of document.querySelectorAll('nav a')) {
-    if (link.hash === (showLog ? '#log' : '#home')) link.setAttribute('aria-current', 'page');
+    byId(link.hash.slice(1) + '-panel').hidden = link.hash !== active;
+    if (link.hash === active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  if (showLog) renderLog();
+  renderActiveTab();
   window.scrollTo(0, 0);
 }
 

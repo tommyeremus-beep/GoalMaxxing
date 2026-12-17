@@ -16,6 +16,8 @@ export const lifts = {
 
 export const xpPerLevel = 30;
 export const previousLevelCost = 20;
+export const bonusHabits = ['stretch', 'write'];
+const emptyStreaks = Object.fromEntries(Object.keys(habits).map(key => [key, 0]));
 export const bundle = 'Delta Reign Booster Bundle';
 export const single = 'Pokémon single';
 
@@ -34,12 +36,13 @@ function dayNumber(date) {
   return Date.parse(date + 'T00:00:00Z') / 86400000;
 }
 
-function dailyCheckIn(entries, streaks) {
-  const checked = entries.map(entry => entry.key);
+function dailyCheckIn(entries, streaks, bestStreaks) {
+  const checked = [...new Set(entries.map(entry => entry.key))];
   const bonuses = [];
   for (const key of Object.keys(streaks)) {
     streaks[key] = checked.includes(key) ? streaks[key] + 1 : 0;
-    if (streaks[key] && streaks[key] % 7 === 0) {
+    bestStreaks[key] = Math.max(bestStreaks[key], streaks[key]);
+    if (bonusHabits.includes(key) && streaks[key] && streaks[key] % 7 === 0) {
       bonuses.push({ key, count: streaks[key] });
     }
   }
@@ -56,8 +59,9 @@ export function summarize(entries, today, previousLevelUps = 0) {
 
   const days = [];
   const stages = { squat: 0, bench: 0, deadlift: 0 };
-  let streaks = { stretch: 0, write: 0 };
-  let activeStreaks = { ...streaks };
+  let streaks = { ...emptyStreaks };
+  const activeStreaks = { ...emptyStreaks };
+  const bestStreaks = { ...emptyStreaks };
   let checked = [];
   let previousDay;
   let total = 0;
@@ -67,18 +71,13 @@ export function summarize(entries, today, previousLevelUps = 0) {
   for (const date of [...byDate.keys()].sort()) {
     const records = byDate.get(date);
     const day = dayNumber(date);
-    if (day !== previousDay + 1) streaks = { stretch: 0, write: 0 };
-    const yesterday = { ...streaks };
+    if (day !== previousDay + 1) streaks = { ...emptyStreaks };
     const habitsToday = records.filter(entry => entry.type === 'habit');
-    const daily = dailyCheckIn(habitsToday, streaks);
-    if (date === today) {
-      checked = daily.checked;
-      // A streak is still live before today's check-in.
-      for (const key of Object.keys(streaks)) {
-        activeStreaks[key] = streaks[key] || yesterday[key];
-      }
-    } else if (day === todayNumber - 1) {
-      activeStreaks = { ...streaks };
+    const daily = dailyCheckIn(habitsToday, streaks, bestStreaks);
+    if (date === today) checked = daily.checked;
+    // Yesterday's streak stays active until today's check-in or the next midnight.
+    if (day === todayNumber - 1 || day === todayNumber) {
+      for (const key of daily.checked) activeStreaks[key] = streaks[key];
     }
     previousDay = day;
 
@@ -109,6 +108,6 @@ export function summarize(entries, today, previousLevelUps = 0) {
     }
     days.push({ date, events: events.reverse() });
   }
-  return { days: days.reverse(), stages, checked, streaks: activeStreaks,
+  return { days: days.reverse(), stages, checked, streaks: activeStreaks, bestStreaks,
     total, level, xp };
 }
