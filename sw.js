@@ -1,6 +1,6 @@
 const prefix = 'goalmaxxing-shell-';
 // Keep the HTML, stylesheet and both modules on the same release.
-const release = '3';
+const release = '4';
 const version = prefix + 'v' + release;
 const scope = self.registration.scope;
 const page = new URL('./index.html', scope).href;

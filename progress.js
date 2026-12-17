@@ -1,7 +1,10 @@
 export const habits = {
   stretch: 'Stretch',
   write: 'Write',
-  abstain: 'Abstain'
+  abstain: 'Abstain',
+  forearms: 'Forearm training',
+  calves: 'Calf training',
+  bedtime: 'Bed before 11 PM'
 };
 
 export const lifts = {
@@ -10,7 +13,8 @@ export const lifts = {
   deadlift: { name: 'Deadlift', targets: ['Beat 305 lb', '315 lb × 1'] }
 };
 
-export const xpPerLevel = 20;
+export const xpPerLevel = 30;
+export const previousLevelCost = 20;
 export const bundle = 'Delta Reign Booster Bundle';
 export const single = 'Pokémon single';
 
@@ -42,7 +46,7 @@ function dailyCheckIn(entries, streaks) {
 }
 
 // The log is the only source of truth. Corrections recompute XP and prizes together.
-export function summarize(entries, today) {
+export function summarize(entries, today, previousLevelUps = 0) {
   const byDate = new Map();
   for (const entry of entries) {
     if (!byDate.has(entry.date)) byDate.set(entry.date, []);
@@ -56,6 +60,7 @@ export function summarize(entries, today) {
   let checked = [];
   let previousDay;
   let total = 0;
+  let xp = 0;
   let level = 1;
   const todayNumber = dayNumber(today);
   for (const date of [...byDate.keys()].sort()) {
@@ -91,9 +96,12 @@ export function summarize(entries, today) {
       } else if (entry === lastHabit) {
         events.push(daily);
         total += daily.xp;
-        const newLevel = 1 + Math.floor(total / xpPerLevel);
-        if (newLevel > level) {
-          level = newLevel;
+        xp += daily.xp;
+        // Replay already earned levels at their original price.
+        const cost = level <= previousLevelUps ? previousLevelCost : xpPerLevel;
+        if (xp >= cost) {
+          xp -= cost;
+          level++;
           events.push({ type: 'level', level, prize: levelPrize(level) });
         }
       }
@@ -101,5 +109,5 @@ export function summarize(entries, today) {
     days.push({ date, events: events.reverse() });
   }
   return { days: days.reverse(), stages, checked, streaks: activeStreaks,
-    total, level, xp: total % xpPerLevel };
+    total, level, xp };
 }

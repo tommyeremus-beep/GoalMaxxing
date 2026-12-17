@@ -328,11 +328,10 @@ dialog button { flex: 1; }
   :root { --content-width: 800px; --gap: 19px; --padding: 19px; --row-height: 3.4rem; }
   header { padding: clamp(24px, 5vh, 54px) 0 36px; }
   #home-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .progress-panel, .school { grid-column: 1 / -1; }
+  .progress-panel { grid-column: 1 / -1; }
+  .daily { grid-row: span 2; }
   .progress-panel { padding: 4px 20px 18px; }
-  .school { display: flex; align-items: center; gap: 24px; }
-  #school { margin-top: 0; flex: 1; }
-  #school .primary { min-width: 140px; }
+  .school { display: grid; align-content: center; }
   nav div { max-width: 510px; }
 }
 @media (max-height: 868px) and (max-width: 779px) {

@@ -1,8 +1,9 @@
 import {
-  habits, lifts, xpPerLevel, levelPrize, bundle, localDate, summarize
-} from './progress.js?v=3';
+  habits, lifts, xpPerLevel, previousLevelCost, levelPrize, bundle, localDate, summarize
+} from './progress.js?v=4';
 
 const storageKey = 'goalmaxxing.journal.v1';
+const previousLevelsKey = 'goalmaxxing.levelUpsAt20';
 const byId = id => document.getElementById(id);
 const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 const pastFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -221,7 +222,13 @@ function readJournal() {
     const data = localStorage.getItem(storageKey);
     const entries = data === null ? [] : JSON.parse(data);
     if (!Array.isArray(entries)) throw new Error('Invalid log');
-    return entries;
+    // Record the cutoff once, before any new check-ins, without rewriting the log.
+    let previousLevelUps = localStorage.getItem(previousLevelsKey);
+    if (previousLevelUps === null) {
+      previousLevelUps = Math.floor(summarize(entries, today).total / previousLevelCost);
+      localStorage.setItem(previousLevelsKey, String(previousLevelUps));
+    }
+    return { entries, previousLevelUps: Number(previousLevelUps) };
   } catch {
     storageError();
     return null;
@@ -244,8 +251,8 @@ function storageError() {
 
 function refresh() {
   today = localDate();
-  const entries = readJournal();
-  if (entries) display(summarize(entries, today));
+  const journal = readJournal();
+  if (journal) display(summarize(journal.entries, today, journal.previousLevelUps));
   clearTimeout(midnightTimer);
   const midnight = new Date();
   midnight.setHours(24, 0, 0, 0);
@@ -259,16 +266,17 @@ function save(change) {
       refresh();
       return;
     }
-    const entries = readJournal();
-    if (!entries) return;
-    const before = summarize(entries, today);
+    const journal = readJournal();
+    if (!journal) return;
+    const { entries, previousLevelUps } = journal;
+    const before = summarize(entries, today, previousLevelUps);
     const added = change(entries, before);
     if (added) {
       added.id = crypto.getRandomValues(new Uint32Array(4)).join('-');
       added.date = today;
       entries.push(added);
     }
-    const after = summarize(entries, today);
+    const after = summarize(entries, today, previousLevelUps);
     try {
       localStorage.setItem(storageKey, JSON.stringify(entries));
     } catch {
