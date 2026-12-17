@@ -1,6 +1,7 @@
 export const habits = {
   stretch: 'Stretch',
   write: 'Write',
+  read: 'Read',
   abstain: 'Abstain',
   forearms: 'Forearm training',
   calves: 'Calf training',

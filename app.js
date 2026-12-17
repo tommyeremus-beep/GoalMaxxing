@@ -1,6 +1,6 @@
 import {
   habits, lifts, xpPerLevel, previousLevelCost, levelPrize, bundle, localDate, summarize
-} from './progress.js?v=4';
+} from './progress.js?v=5';
 
 const storageKey = 'goalmaxxing.journal.v1';
 const previousLevelsKey = 'goalmaxxing.levelUpsAt20';

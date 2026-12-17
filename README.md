@@ -6,7 +6,7 @@ On Android, open the link in Chrome and choose **⋮ → Install and create shor
 
 ## Home
 
-- **Stretch**, **Write**, **Abstain**, **Forearm training**, **Calf training** and **Bed before 11 PM** each earn 1 XP per day. Any amount of writing counts. Stretch and Write each earn 3 extra XP every 7 consecutive days.
+- **Stretch**, **Write**, **Read**, **Abstain**, **Forearm training**, **Calf training** and **Bed before 11 PM** each earn 1 XP per day. Any amount of writing counts. Stretch and Write each earn 3 extra XP every 7 consecutive days.
 - Every 30 XP earns a level and a Pokémon single. Every fifth level upgrades the prize to a six-pack Delta Reign booster bundle. Levels earned under the previous 20 XP rule carry over with your progress toward the next level.
 - Check off a lift to earn a bundle and reveal the next target. Reaching both milestones in one day on bench or deadlift earns one bundle for that lift.
 - Enter an exam, project or course name and tap **Log an A** for a bundle.
