@@ -1,6 +1,6 @@
 import {
   habits, bonusHabits, lifts, xpPerLevel, previousLevelCost, levelPrize, bundle, localDate, summarize
-} from './progress.js?v=6';
+} from './progress.js?v=7';
 
 const storageKey = 'goalmaxxing.journal.v1';
 const previousLevelsKey = 'goalmaxxing.levelUpsAt20';
@@ -12,6 +12,25 @@ let today = localDate();
 let progress = summarize([], today);
 let undoEntry = null;
 let midnightTimer;
+let pastDay = null;
+const picker = byId('past-day');
+
+function selectDay(date) {
+  pastDay = date;
+  picker.value = date || '';
+  renderHome();
+}
+
+byId('backlog').addEventListener('click', () => {
+  refresh();
+  selectDay(pastDay ? null : picker.max);
+});
+byId('return-today').addEventListener('click', () => selectDay(null));
+picker.addEventListener('change', () => {
+  if (picker.validity.valid && picker.value && picker.value < today) selectDay(picker.value);
+  else picker.value = pastDay || '';
+});
+picker.addEventListener('blur', () => { picker.value = pastDay || ''; });
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -52,13 +71,17 @@ const habitRows = {};
 for (const [key, label] of Object.entries(habits)) {
   habitRows[key] = addRow('habits', label, input => {
     const checked = input.checked;
-    save((entries, current) => {
-      if (checked === current.checked.includes(key)) return;
-      if (checked) return { type: 'habit', key };
-      const index = entries.findIndex(entry =>
-        entry.type === 'habit' && entry.key === key && entry.date === today
-      );
-      entries.splice(index, 1);
+    const date = pastDay || today;
+    save(entries => {
+      if (date > today) return;
+      const matches = e => e.type === 'habit' && e.key === key && e.date === date;
+      if (checked) {
+        if (!entries.some(matches)) return { type: 'habit', key, date };
+      } else {
+        for (let i = entries.length - 1; i >= 0; i--) {
+          if (matches(entries[i])) entries.splice(i, 1);
+        }
+      }
     });
   });
 }
@@ -87,15 +110,26 @@ function renderHome() {
   byId('level').textContent = 'Level ' + progress.level;
   byId('xp').textContent = progress.xp + ' / ' + xpPerLevel + ' XP';
   byId('meter').value = progress.xp;
-  byId('today').dateTime = today;
-  byId('today').textContent = formatDay(today);
+  const yesterday = new Date(today + 'T12:00:00');
+  yesterday.setDate(yesterday.getDate() - 1);
+  picker.max = localDate(yesterday);
+  if (pastDay && pastDay >= today) pastDay = null;
+  const date = pastDay || today;
+  byId('day-picker').hidden = !pastDay;
+  byId('backlog').setAttribute('aria-expanded', String(!!pastDay));
+  byId('backlog').textContent = pastDay ? 'Done' : 'Backlog';
+  byId('today').dateTime = date;
+  byId('today').textContent = pastDay
+    ? 'Editing ' + (date === picker.max ? 'yesterday' : formatDay(date)) + ' · Auto-saved'
+    : 'Today · ' + formatDay(date);
+  const daily = progress.days.find(day => day.date === date)?.events.find(e => e.type === 'daily');
   for (const [key, row] of Object.entries(habitRows)) {
-    const streak = bonusHabits.includes(key) ? progress.streaks[key] : 0;
-    row.input.checked = progress.checked.includes(key);
+    const streak = !pastDay && bonusHabits.includes(key) ? progress.streaks[key] : 0;
+    row.input.checked = daily?.checked.includes(key) ?? false;
     row.streak.hidden = !streak;
     row.streak.querySelector('span').textContent = streak;
     row.streak.setAttribute('aria-label', streak + '-day streak');
-    row.value.textContent = row.input.checked && streak && streak % 7 === 0 ? '+4 XP' : '+1 XP';
+    row.value.textContent = daily?.bonuses.some(b => b.key === key) ? '+4 XP' : '+1 XP';
   }
   for (const [key, row] of Object.entries(liftRows)) {
     const targets = lifts[key].targets;
@@ -267,6 +301,7 @@ function storageError() {
 }
 
 function refresh() {
+  if (today !== localDate()) pastDay = null;
   today = localDate();
   const journal = readJournal();
   if (journal) display(summarize(journal.entries, today, journal.previousLevelUps));
@@ -290,7 +325,7 @@ function save(change) {
     const added = change(entries, before);
     if (added) {
       added.id = crypto.getRandomValues(new Uint32Array(4)).join('-');
-      added.date = today;
+      added.date ??= today;
       entries.push(added);
     }
     const after = summarize(entries, today, previousLevelUps);
@@ -313,6 +348,7 @@ function renderActiveTab() {
 }
 
 function navigate() {
+  if (pastDay) selectDay(null);
   const active = ['#log', '#streaks'].includes(location.hash) ? location.hash : '#home';
   for (const link of document.querySelectorAll('nav a')) {
     byId(link.hash.slice(1) + '-panel').hidden = link.hash !== active;

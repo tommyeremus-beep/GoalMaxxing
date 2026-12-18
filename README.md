@@ -17,6 +17,6 @@ See the current and longest run of consecutive days for each daily habit. Yester
 
 ## Log
 
-The timeline shows check-ins, streak bonuses, level-ups, milestones and prizes. Uncheck a daily habit on Home to correct today's entry. Use **Undo** in the Log to correct an A or the latest goal for a lift.
+The timeline shows check-ins, streak bonuses, level-ups, milestones and prizes. Tap **Backlog** on Home to edit yesterday or pick any earlier date. Check or uncheck a daily to save immediately and recalculate XP, bonuses and streaks. Tap **Done** to return to today. Lifting and school entries always use today. Use **Undo** in the Log to correct an A or the latest goal for a lift.
 
 Progress stays in the current browser on this device. Clearing site data removes the log.
